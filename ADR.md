@@ -1,0 +1,118 @@
+# Architecture decisions
+
+## Scenario
+
+Build a Windows Server lab that covers the everyday work of a Windows sysadmin: Active Directory, DNS, DHCP, Group Policy, file services, backup and restore, monitoring and patching. It is documented well enough to open and demo end to end.
+
+Constraints:
+
+- **No money.** Only free software and hardware that's already here.
+- **Keep Windows 10 on the laptop.** The lab runs in VMs; nothing gets overwritten.
+- **Windows Server only.** No Linux servers.
+- **No Ethernet cable.** The laptop is on Wi-Fi only.
+- **Small machine.** 2 cores / 4 threads, 16 GB RAM, 256 GB SSD with about 41 GB free today.
+
+---
+
+## ADR-001: Hypervisor
+
+**Problem:** The VMs need a hypervisor on the existing Windows 10 Pro install.
+
+**Question:** Hyper-V or VirtualBox (VirtualBox 6.1 is already installed)? Or replace Windows with Proxmox or Windows Server on bare metal?
+
+**Options:**
+
+- Replacing the OS is ruled out by the constraints.
+- VirtualBox: already installed. But WSL2 and Docker Desktop keep the Windows hypervisor running, so VirtualBox runs on top of it in a slower compatibility mode, and it's less common in Windows shops.
+- Hyper-V: included in Windows 10 Pro, coexists with WSL2 and Docker, and is the same hypervisor that runs in Windows Server. That makes it the hypervisor most Windows shops run.
+
+**Decision:** Hyper-V on the Windows 10 Pro host, managed with PowerShell (`Hyper-V` module) and Hyper-V Manager.
+
+---
+
+## ADR-002: Windows Server version
+
+**Problem:** Choose a Windows Server version for the lab servers.
+
+**Question:** Many companies still run 2016. Is it better to learn on what companies have, or on something newer?
+
+**Facts** (Microsoft lifecycle, checked 30 Nov 2026):
+
+| Version | Mainstream end | Extended end |
+| --- | --- | --- |
+| [2016](https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2016) | 12 Jan 2022 | 13 Jan 2027 |
+| [2019](https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2019) | 10 Jan 2024 | 10 Jan 2029 |
+| [2022](https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2022) | 14 Oct 2026 | 15 Oct 2031 |
+
+**Architecture:** AD DS, DNS, DHCP, GPO, SMB and NTFS work almost the same in 2016, 2019 and 2022, so the skills carry over. Server Core 2022 runs fine in 2 GB RAM, so the old laptop is no reason to pick an older version. 2016 runs out of extended support six weeks from now, which means companies still on it are planning migrations.
+
+**Decision:** Windows Server 2022 for every server, from the [evaluation ISO](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022) (180 days; activate online within the first 10 days). 2016 is going out of support; the same skills apply there.
+
+---
+
+## ADR-003: Lab network over Wi-Fi
+
+**Problem:** The lab needs its own network with its own DHCP, internet access for updates, and no cable.
+
+**Options:**
+
+- Hyper-V external switch on Wi-Fi: bridging over Wi-Fi is unreliable, and lab DHCP would leak into the home network.
+- OPNsense firewall VM: it's a BSD appliance that adds RAM and disk use, and it was dropped together with the Linux VMs.
+- Hyper-V internal switch + WinNAT on the host: works over Wi-Fi and keeps the lab isolated. Setup is three PowerShell commands.
+
+**Decision:** Internal switch `LAB`, host adapter `vEthernet (LAB)` = 10.10.10.1/24, `New-NetNat` for 10.10.10.0/24. DC01 serves DHCP on that network only.
+
+**Trade-off:** WinNAT allows only one NAT network per host, and WSL2, Docker or NordVPN can get in the way. Check `Get-NetNat` before creating it. Devices on the home network can't reach the lab directly; the Mac uses RDP to the host.
+
+---
+
+## ADR-004: Disk use: Server Core and differencing disks
+
+**Problem:** About 41 GB is free on the SSD.
+
+**Decision:**
+
+- DC01 and FS01 run **Server Core** (no desktop), managed remotely with RSAT, PowerShell and Windows Admin Center.
+- One sysprepped **base VHDX** of Server 2022 Core is shared read-only, and each server gets a **differencing disk** on top of it.
+- VMs live in `C:\Hyper-V\`.
+- DC01 and FS01 fit in today's free space. CL01 waits until Downloads (about 24 GB) has moved to cloud storage.
+
+**Trade-off:** If the base disk is damaged, every child breaks. Keep a copy of the base and never start it once children exist.
+
+Disk sizes are estimates until measured.
+
+---
+
+## ADR-005: Domain name
+
+**Decision:** `lab.internal`, NetBIOS `LAB`. `.internal` is reserved for private use, so it can never clash with a real public domain, unlike `.local` (mDNS) or a made-up public TLD.
+
+---
+
+## ADR-006: Client VM
+
+**Problem:** GPOs, mapped drives and helpdesk scenarios need a domain-joined client. Windows 11 officially needs an 8th-gen Intel CPU or newer; the T440p has a 4th-gen one, and a VM sees the host's CPU, so Windows 11 setup may refuse to install.
+
+**Decision (proposed):** Try Windows 11 Enterprise evaluation first. If setup refuses, install Server 2022 with Desktop Experience (the version with a normal desktop) and use it as the client. Either way it gets domain-joined and receives the same GPOs. Record the outcome here.
+
+---
+
+## ADR-007: Monitoring and backup without Linux
+
+**Decision:**
+
+- **Monitoring:** Windows Event Forwarding to FS01, plus a scheduled PowerShell health check (disk space, services, `dcdiag`, last backup result) that writes an HTML report to a share.
+- **Backup:** Windows Server Backup on DC01 (system state) and FS01 (data volume) to a backup disk on FS01. Once a week the host copies that backup folder to a USB pendrive, because Hyper-V VMs can't see the host's USB drives. Hyper-V checkpoints are for experiments only; they are not backups.
+- **Why a second device:** the 3-2-1 rule companies follow says to keep 3 copies on 2 different media, with 1 copy somewhere else. A backup on the same SSD as the VMs dies with that SSD.
+- **How the lab maps to a company setup:**
+
+  | 3-2-1 | Company | This lab |
+  | --- | --- | --- |
+  | Copy 1 | Production data | The VMs |
+  | Copy 2, on-site | Backup server or NAS | Backup disk on FS01 (same SSD, so it guards against mistakes, not disk failure) |
+  | Copy 3, second medium, offline | Tape or removable disk, rotated | USB pendrive (14.8 GB), unplugged after the copy |
+  | Off-site | Cloud or a second site | Optional: an encrypted copy to my existing cloud storage |
+
+- **Encryption:** a DC backup contains `NTDS.dit`, which holds every password hash in the domain. So the pendrive uses BitLocker To Go (built into Windows 10 Pro), and anything that goes to the cloud is encrypted before upload.
+- **Not a phone:** phones connect over MTP, which gives no drive letter, so a scheduled task can't write to them reliably. It would also mix domain password hashes with personal data.
+- **Restore test:** restore a deleted OU from the AD Recycle Bin, do an authoritative system-state restore, and restore a deleted file from shadow copies and from backup. Each test is documented.

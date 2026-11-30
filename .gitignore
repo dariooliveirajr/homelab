@@ -1,0 +1,26 @@
+# VM disks and installation media
+*.iso
+*.vhd
+*.vhdx
+*.avhdx
+*.vmcx
+*.vmrs
+
+# Secrets
+*.pfx
+*.key
+*.env
+secrets/
+credentials*
+
+# Generated output
+reports/
+*.log
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Personal learning journal (never committed)
+journal/
