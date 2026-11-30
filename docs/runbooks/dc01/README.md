@@ -1,6 +1,6 @@
 # DC01: Domain controller
 
-> **Status:** M1 built (2026-11-30): AD DS, DNS, DHCP, AD Recycle Bin. M2 (OUs, users, groups) in progress.
+> **Status:** M1 and M2 built (2026-11-30): AD DS, DNS, DHCP, AD Recycle Bin; OUs, users, groups, password policy, GPOs, helpdesk delegation. Testing the GPOs and the delegation from a client waits for CL01 (M4).
 
 Windows Server 2022 Standard (evaluation) Core with AD DS, DNS and DHCP for `lab.internal`. IP 10.10.10.10.
 
@@ -33,6 +33,18 @@ Admin PowerShell on the host, from the repo folder. Every script is safe to run 
    $cred = Get-Credential LAB\Administrator
    Invoke-Command -VMName DC01 -Credential $cred -FilePath .\scripts\dc01\Set-LabDC01Services.ps1
    ```
+7. OU tree, groups and users (M2). The initial user password goes in the password manager; users must change it at first sign-in:
+   ```powershell
+   Invoke-Command -VMName DC01 -Credential $cred -FilePath .\scripts\dc01\New-LabADStructure.ps1
+   $users = Import-Csv .\scripts\dc01\lab-users.csv
+   $pw = Read-Host -AsSecureString 'Initial password for the lab users'
+   Invoke-Command -VMName DC01 -Credential $cred -FilePath .\scripts\dc01\Import-LabUsers.ps1 -ArgumentList $users, $pw
+   ```
+8. Helpdesk delegation, password policy and GPOs:
+   ```powershell
+   Invoke-Command -VMName DC01 -Credential $cred -FilePath .\scripts\dc01\Grant-LabHelpdeskRights.ps1
+   Invoke-Command -VMName DC01 -Credential $cred -FilePath .\scripts\dc01\Set-LabGroupPolicy.ps1
+   ```
 
 ## Configuration
 
@@ -51,6 +63,21 @@ Admin PowerShell on the host, from the repo folder. Every script is safe to run 
 | AD Recycle Bin | Enabled (can't be turned off) | Restore deleted objects with their attributes and memberships |
 | Activation | Evaluation, expires 29 May 2027 | `slmgr /xpr` |
 | Time zone | W. Europe Standard Time | DC01 is the PDC Emulator, the domain's time source |
+
+### Directory and policies (M2)
+
+| Item | Value | Why |
+| --- | --- | --- |
+| OU tree | `OU=LAB` → Users (IT, Sales, Finance, HR), Groups, Computers, Servers, Admins; protected from deletion | GPOs and delegation need OUs, not the default containers |
+| New computers | `redircmp` → `OU=Computers,OU=LAB` | Computer GPOs apply from the first start |
+| Groups | `GG_<Dept>`, `GG_Helpdesk` (global); `DL_<Dept>_RW`, `DL_Public_RO`, `DL_Public_RW` (domain local) | AGDLP: permissions go only to DL groups |
+| Users | 10 made-up users from `scripts/dc01/lab-users.csv`; must change the password at first sign-in | |
+| Domain password policy | Length 12, complexity, history 24, never expires, lockout after 5 tries for 15 min (Default Domain Policy) | NIST / Microsoft baseline |
+| `PSO - Admins` | Domain Admins: length 15, expires after 180 days | Stricter for privileged accounts |
+| `Users - Desktop restrictions` | No Control Panel, registry editor or command prompt; linked to Sales, Finance, HR | IT keeps its tools |
+| `Computers - Windows Update` | Install automatically every day at 03:00; linked to `OU=Computers` | |
+| `Servers - Windows Update` | Download only, an admin installs; linked to `OU=Servers` | DCs get none: patched by hand, last |
+| Helpdesk delegation | `GG_Helpdesk` on users below `OU=Users`: Reset Password, write pwdLastSet and lockoutTime | Least privilege; nothing on `OU=Admins` |
 
 ## Checks
 
@@ -76,4 +103,6 @@ Not set up yet (M5): system state with Windows Server Backup to FS01, weekly cop
 | `Invoke-Command -VMName` fails with an access or credential error after the promotion | The local account is gone; the DC only has domain accounts | Use `LAB\Administrator` |
 | The first start after promotion takes several minutes ("Applying computer settings") | Normal: AD is initialising | Wait |
 | Warnings during the promotion about NT 4.0 cryptography and DNS delegation | Normal for a new forest with a private name | None needed |
+| A new user is left disabled after a failed import | `New-ADUser` creates the account before it sets the password; a rejected password leaves it disabled | Fixed in `Import-LabUsers.ps1` (it removes the half-created account). By hand: `Set-ADAccountPassword -Reset`, then `Enable-ADAccount` |
+| Password policy half applied: lockout is new, length still 7 | `MaximumPasswordAge = 0` in `GptTmpl.inf` is invalid ("never" is `-1`); SceCli event 1202, 0x57 | Fixed in `Set-LabGroupPolicy.ps1`. Check `Get-ADDefaultDomainPasswordPolicy` after every change |
 | Ping to 10.10.10.1 fails from DC01 | The host firewall (Public profile) blocks ICMP | Not a fault; test with `Resolve-DnsName` or `Test-NetConnection` instead |

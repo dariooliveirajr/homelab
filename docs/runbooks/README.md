@@ -5,7 +5,7 @@ One folder per machine or service. Each README follows the same order: build, co
 | Runbook | Status |
 | --- | --- |
 | [Host: Hyper-V](host-hyperv/README.md) | built |
-| [DC01](dc01/README.md) | M1 built, M2 in progress |
+| [DC01](dc01/README.md) | M1 and M2 built |
 | [FS01](fs01/README.md) | not built |
 | [CL01](cl01/README.md) | not built |
 | [Backup](backup/README.md) | not built |

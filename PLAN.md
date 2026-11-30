@@ -27,8 +27,8 @@ Tick tasks off as they're done; every finished milestone adds or updates a runbo
 - [x] OU structure: `LAB/Users` (one OU per department), `LAB/Groups`, `LAB/Computers`, `LAB/Servers`, `LAB/Admins` → `scripts/dc01/New-LabADStructure.ps1`
 - [x] Script: create users from a CSV → `scripts/dc01/Import-LabUsers.ps1` (`scripts/dc01/lab-users.csv`, made-up names)
 - [x] Group model: users → global groups → domain local groups → permissions (AGDLP)
-- [ ] GPOs: password and lockout policy, drive mapping, desktop restrictions, Windows Update settings
-- [ ] Delegate password resets on `LAB/Users` to a helpdesk group
+- [x] GPOs: password and lockout policy (+ PSO for admins), desktop restrictions, Windows Update settings → `scripts/dc01/Set-LabGroupPolicy.ps1`
+- [x] Delegate password resets and unlocks on `LAB/Users` to a helpdesk group → `scripts/dc01/Grant-LabHelpdeskRights.ps1`
 
 ### M3: File server
 
@@ -36,6 +36,7 @@ Tick tasks off as they're done; every finished milestone adds or updates a runbo
 - [ ] Shares per department, share vs NTFS permissions, access-based enumeration
 - [ ] FSRM quotas and file screens
 - [ ] Shadow copies on the data volume
+- [ ] GPO drive mapping per department (moved from M2: needs the shares)
 
 ### M4: Client
 
