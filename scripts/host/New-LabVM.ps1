@@ -6,8 +6,9 @@
 
 .DESCRIPTION
     Creates <Root>\VMs\<Name>\<Name>.vhdx as a differencing disk whose parent is the
-    read-only base VHDX, then a Generation 2 VM on the LAB switch with dynamic memory
-    and automatic checkpoints off. See ADR-004.
+    read-only base VHDX, then a Generation 2 VM on the LAB switch with dynamic memory,
+    automatic checkpoints off, and a clean shutdown instead of saving
+    the RAM to disk when the host shuts down. See ADR-004.
 
 .EXAMPLE
     .\New-LabVM.ps1 -Name DC01
@@ -56,7 +57,8 @@ New-VM -Name $Name -Generation 2 -MemoryStartupBytes $StartupMemoryBytes `
     -VHDPath $vhdPath -SwitchName $SwitchName -Path (Join-Path $Root 'VMs') | Out-Null
 
 Set-VM -Name $Name -ProcessorCount $ProcessorCount -AutomaticCheckpointsEnabled $false `
-    -DynamicMemory -MemoryMinimumBytes $MinimumMemoryBytes -MemoryMaximumBytes $MaximumMemoryBytes
+    -DynamicMemory -MemoryMinimumBytes $MinimumMemoryBytes -MemoryMaximumBytes $MaximumMemoryBytes `
+    -AutomaticStopAction ShutDown   # no .VMRS file the size of the RAM reserved on disk (default: Save)
 
 Write-Output "Created VM '$Name' on differencing disk $vhdPath."
 

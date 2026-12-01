@@ -32,8 +32,9 @@ Tick tasks off as they're done; every finished milestone adds or updates a runbo
 
 ### M3: File server
 
-- [ ] FS01: static IP 10.10.10.11, join domain, extra data VHDX
-- [ ] Shares per department, share vs NTFS permissions, access-based enumeration
+- [x] FS01: static IP 10.10.10.11, join domain (`scripts/common/Join-LabDomain.ps1`)
+- [x] FS01: extra data VHDX → `scripts/host/Add-LabDataDisk.ps1`
+- [x] Shares (`Departments` with one folder per department, `Public`), share vs NTFS permissions, access-based enumeration → `scripts/fs01/Set-LabFileShares.ps1`
 - [ ] FSRM quotas and file screens
 - [ ] Shadow copies on the data volume
 - [ ] GPO drive mapping per department (moved from M2: needs the shares)

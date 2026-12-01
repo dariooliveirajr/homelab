@@ -13,6 +13,12 @@
     A rename needs a restart afterwards: Restart-VM DC01 (on the host).
     Safe to run twice.
 
+    DNS servers default to public resolvers, which is right only for the first DC before it
+    has DNS. Every other machine must use the DC, so pass it as the third argument:
+
+        Invoke-Command -VMName FS01 -Credential $local -FilePath .\scripts\common\Set-LabServerIdentity.ps1 `
+            -ArgumentList 'FS01', '10.10.10.11', '10.10.10.10'
+
 .EXAMPLE
     .\Set-LabServerIdentity.ps1 -NewName DC01 -IPAddress 10.10.10.10
 #>
@@ -25,9 +31,11 @@ param(
     [Parameter(Mandatory, Position = 1)]
     [ipaddress]$IPAddress,
 
+    [Parameter(Position = 2)]
+    [string[]]$DnsServers = @('1.1.1.1', '8.8.8.8'),
+
     [int]$PrefixLength = 24,
     [ipaddress]$Gateway = '10.10.10.1',
-    [string[]]$DnsServers = @('1.1.1.1', '8.8.8.8'),
     [string]$TimeZone = 'W. Europe Standard Time'
 )
 
