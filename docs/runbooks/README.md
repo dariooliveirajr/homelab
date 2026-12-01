@@ -15,7 +15,7 @@ One folder per machine or service. Each README follows the same order: build, co
 
 | Address | Use |
 | --- | --- |
-| 10.10.10.1 | Host `vEthernet (LAB)`, NAT gateway |
+| 10.10.10.1 | Host `vEthernet (LAB)`, the lab's gateway (routes to the home LAN, ADR-008) |
 | 10.10.10.10 | DC01 |
 | 10.10.10.11 | FS01 |
 | 10.10.10.12–99 | Reserved for future servers |

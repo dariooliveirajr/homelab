@@ -39,6 +39,16 @@ Tick tasks off as they're done; every finished milestone adds or updates a runbo
 - [ ] Shadow copies on the data volume
 - [ ] GPO drive mapping per department (moved from M2: needs the shares)
 
+### M3b: The lab in the home LAN, and a website (ADR-008)
+
+- [x] IIS on FS01 with a static test page (site `Intranet`, `D:\Sites\Intranet`)
+- [x] FRITZ!Box: reserve the laptop's address 192.168.178.33, add the IPv4 route 10.10.10.0/24 → 192.168.178.33
+- [x] Host routes instead of NAT → `scripts/host/New-LabNetwork.ps1` (mode `Routed`)
+- [x] Test from a home device (phone, Mac): `http://10.10.10.11`, and the lab still reaches the internet (proven: FS01 downloaded Node from nodejs.org through the FRITZ!Box)
+- [ ] Optional: name resolution for home devices (`lab.internal`): per device (NRPT on Windows, `/etc/resolver` on the Mac) or DNS on the phone for tests
+
+Later in M3 (postponed): FSRM quotas and file screens, shadow copies, drive mapping.
+
 ### M4: Client
 
 - [ ] Move Downloads (about 24 GB) to cloud storage first, so at least 40 GB stay free after CL01 (ADR-004)

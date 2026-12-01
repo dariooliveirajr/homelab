@@ -62,6 +62,8 @@ Constraints:
 
 **Decision:** Internal switch `LAB`, host adapter `vEthernet (LAB)` = 10.10.10.1/24, `New-NetNat` for 10.10.10.0/24. DC01 serves DHCP on that network only.
 
+**Update:** the NAT part is replaced by routing in ADR-008, so the home LAN can reach the lab. WinNAT stays available as a fallback away from home (`New-LabNetwork.ps1 -Mode Nat`).
+
 **Trade-off:** WinNAT allows only one NAT network per host, and WSL2, Docker or NordVPN can get in the way. Check `Get-NetNat` before creating it. Devices on the home network can't reach the lab directly; the Mac uses RDP to the host.
 
 ---
@@ -116,3 +118,31 @@ Disk sizes are estimates until measured.
 - **Encryption:** a DC backup contains `NTDS.dit`, which holds every password hash in the domain. So the pendrive uses BitLocker To Go (built into Windows 10 Pro), and anything that goes to the cloud is encrypted before upload.
 - **Not a phone:** phones connect over MTP, which gives no drive letter, so a scheduled task can't write to them reliably. It would also mix domain password hashes with personal data.
 - **Restore test:** restore a deleted OU from the AD Recycle Bin, do an authoritative system-state restore, and restore a deleted file from shadow copies and from backup. Each test is documented.
+
+## ADR-008: The lab is part of the home LAN (routed, not NAT)
+
+**Scenario:** The lab should behave like a company network: every device on the home network (192.168.178.0/24) can reach the lab servers (website, file shares, DNS, remote management) the way office PCs reach their servers. The FRITZ!Box plays the company's edge router, the laptop plays the internal router between the office LAN and the server network.
+
+**Requirements:**
+
+- Home devices reach any lab address (10.10.10.0/24) directly, with no per-port setup.
+- The lab keeps its own subnet, its own DHCP (DC01) and its own AD/DNS: lab DHCP must never answer home devices.
+- Works over Wi-Fi, with no cable.
+- Nothing is published to the internet.
+
+**Options:**
+
+- **Hyper-V external switch on the Wi-Fi adapter (bridge):** the VMs would sit directly in 192.168.178.0/24. Bridging over Wi-Fi is unreliable on Hyper-V, and DC01's DHCP would compete with the FRITZ!Box for every home device.
+- **WinNAT plus one port forward per service:** the lab stays hidden behind the host. Every service needs its own rule, and some can't be forwarded at all (SMB needs port 445, which the host uses itself). Doesn't meet the first requirement.
+- **Routing:** the host forwards IPv4 between `Wi-Fi` and `vEthernet (LAB)`, and the FRITZ!Box has a static route "10.10.10.0/24 via the laptop". No NAT inside the house; the FRITZ!Box does the internet NAT for both subnets.
+
+**Decision:** Routing. `scripts/host/New-LabNetwork.ps1` (mode `Routed`, the default) removes the WinNAT for the lab and turns on IPv4 forwarding on both host adapters. In the FRITZ!Box: reserve the laptop's address (192.168.178.33) and add the IPv4 route 10.10.10.0/24 → 192.168.178.33. Home devices then open `http://10.10.10.11` or `\\10.10.10.11\Public` directly. This replaces the WinNAT part of ADR-003.
+
+**Trade-off:**
+
+- **Security:** every home device can reach AD, DNS, SMB and the DCs. That is the point (it's how a flat company LAN works), but the lab is no longer isolated, and weak lab passwords now matter. A company would put a firewall between the client and server networks; here, the servers' own Windows Firewall is the only filter.
+- **Depends on home:** the route lives in the FRITZ!Box. Away from home the lab has no internet access unless `New-LabNetwork.ps1 -Mode Nat` switches back to WinNAT.
+- **Depends on the laptop's IP:** the route points at 192.168.178.33, so that address must be reserved in the FRITZ!Box.
+- **Names:** home devices use the FRITZ!Box for DNS and can't resolve `lab.internal`. Use IP addresses, or point a device's DNS at DC01 (10.10.10.10).
+- **Asymmetric path:** a home device sends to the FRITZ!Box, which forwards to the laptop; replies go straight from the laptop to the device. This normally works on a home router; if a device can't connect, a route on that device (10.10.10.0/24 via 192.168.178.33) is the fix.
+- **VPN:** NordVPN, when connected, can block or reroute LAN traffic.

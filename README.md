@@ -10,10 +10,11 @@ This is a lab that runs on demand, not production.
 
 ```mermaid
 flowchart TB
-    internet((Internet)) --- router[Home router]
-    router -. Wi-Fi .- host
-    subgraph host[Laptop: Windows 10 Pro + Hyper-V]
-        nat[WinNAT<br/>vEthernet LAB 10.10.10.1]
+    internet((Internet)) --- router[FRITZ!Box: internet NAT<br/>route 10.10.10.0/24 via laptop]
+    router -. Wi-Fi 192.168.178.0/24 .- host
+    router -. Wi-Fi .- home[Home devices<br/>phone, Mac]
+    subgraph host[Laptop: Windows 10 Pro + Hyper-V, 192.168.178.33]
+        nat[Router: IPv4 forwarding<br/>vEthernet LAB 10.10.10.1]
         subgraph lab[Internal switch LAB: 10.10.10.0/24]
             dc01[DC01<br/>AD DS, DNS, DHCP]
             fs01[FS01<br/>File server, IIS]
@@ -23,9 +24,9 @@ flowchart TB
     end
 ```
 
-- The lab network is a Hyper-V **internal switch** with **NAT** on the host. It works over Wi-Fi with no cable, and lab DHCP never reaches the home network.
-- The host is the lab's gateway to the internet. It is not joined to the domain.
-- The Mac manages the lab over RDP to the host.
+- The lab network is a Hyper-V **internal switch**, and the host **routes** between it and the home network (ADR-008). Every home device can reach the lab servers, like office PCs reach a company's servers. It works over Wi-Fi with no cable, and lab DHCP never reaches the home network.
+- The FRITZ!Box has a static route to 10.10.10.0/24 via the laptop and does the internet NAT, like a company's edge router. The host is not joined to the domain.
+- Away from home, `New-LabNetwork.ps1 -Mode Nat` switches the lab back to WinNAT on the host.
 
 ## Machines
 

@@ -2,7 +2,7 @@
 
 > **Status:** Hyper-V and lab network built (2026-11-30); base image next
 
-The laptop that runs the lab: Hyper-V, the `LAB` internal switch with NAT, the base image and VM creation scripts.
+The laptop that runs the lab: Hyper-V, the `LAB` internal switch routed into the home LAN (ADR-008), the base image and VM creation scripts.
 
 ## Build
 
