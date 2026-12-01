@@ -41,11 +41,20 @@ Tick tasks off as they're done; every finished milestone adds or updates a runbo
 
 ### M3b: The lab in the home LAN, and a website (ADR-008)
 
-- [x] IIS on FS01 with a static test page (site `Intranet`, `D:\Sites\Intranet`)
+- [x] IIS on FS01 with a static test page (site `Intranet`, `D:\Sites\Intranet`); replaced by the real app in M3c
 - [x] FRITZ!Box: reserve the laptop's address 192.168.178.33, add the IPv4 route 10.10.10.0/24 → 192.168.178.33
 - [x] Host routes instead of NAT → `scripts/host/New-LabNetwork.ps1` (mode `Routed`)
 - [x] Test from a home device (phone, Mac): `http://10.10.10.11`, and the lab still reaches the internet (proven: FS01 downloaded Node from nodejs.org through the FRITZ!Box)
 - [ ] Optional: name resolution for home devices (`lab.internal`): per device (NRPT on Windows, `/etc/resolver` on the Mac) or DNS on the phone for tests
+
+### M3c: The WG intranet app on FS01 (ADR-009)
+
+- [x] FS01 web host: Node.js 22.14, HttpPlatformHandler, app pool and site `wg-intranet` → `scripts/fs01/Install-LabWebHost.ps1`
+- [x] First manual deploy: build → copy → install with health check and rollback → `scripts/host/Publish-WgIntranet.ps1` (uses the app repo's `deploy/windows`)
+- [ ] CI/CD: GitHub Actions runner on FS01 as a service, deploy workflow in the app repo (only on push to `main`; fork PRs need approval)
+- [ ] App: trust the client IP forwarded by IIS (`X-Forwarded-For` from 127.0.0.1), then lower the per-IP limits again
+- [ ] Backup of `D:\AppData\wg-intranet` (with M5)
+- [ ] Nice-to-have: HTTPS with a certificate from a lab CA
 
 Later in M3 (postponed): FSRM quotas and file screens, shadow copies, drive mapping.
 

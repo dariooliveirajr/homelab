@@ -146,3 +146,30 @@ Disk sizes are estimates until measured.
 - **Names:** home devices use the FRITZ!Box for DNS and can't resolve `lab.internal`. Use IP addresses, or point a device's DNS at DC01 (10.10.10.10).
 - **Asymmetric path:** a home device sends to the FRITZ!Box, which forwards to the laptop; replies go straight from the laptop to the device. This normally works on a home router; if a device can't connect, a route on that device (10.10.10.0/24 via 192.168.178.33) is the fix.
 - **VPN:** NordVPN, when connected, can block or reroute LAN traffic.
+
+## ADR-009: Hosting the WG intranet (Node.js) on Windows Server
+
+**Scenario:** The WG intranet (repo `wg_intranet_netten_von_oben`: Node.js ≥ 22.5, React frontend built with esbuild, SQLite via `node:sqlite`) should run in the lab like a production app on Windows Server, reachable as `intranet.lab.internal` / `10.10.10.11`. The app ships a Linux Docker image, Docker Compose and Kubernetes manifests.
+
+**Requirements:** Windows Server only (no Linux server); fits FS01 (2 GB RAM, little disk); code and data separated; repeatable deploys with rollback; secrets not in Git; later automated by CI/CD.
+
+**Options:**
+
+- **Docker on FS01:** the image is a Linux image, and containers use the host's kernel. Windows Server runs only Windows containers natively; Linux containers would need a Linux VM inside FS01 (nested virtualisation, no RAM/disk to spare). A Windows-container image would be several GB and a second Dockerfile.
+- **Docker Desktop on the laptop:** works (it hides a Linux VM in WSL2), but the app wouldn't run on the lab's Windows Server.
+- **Native under IIS:** Node.js installed on FS01; IIS's **HttpPlatformHandler** module starts the Node process, restarts it on failure and proxies requests to it. The usual way to host Node/Python apps on Windows Server.
+
+**Decision:** Native under IIS on FS01.
+
+- `scripts/fs01/Install-LabWebHost.ps1` prepares FS01: Node.js 22.14.0 (SHA-256 and signature checked), HttpPlatformHandler v1.2 (signature checked), app pool `wg-intranet` (no .NET, always running), site `wg-intranet` on port 80.
+- Code: `D:\Apps\wg-intranet\releases\<timestamp>-<commit>`, read-only for IIS. Data: `D:\AppData\wg-intranet\data` (SQLite, uploads, secret) and `\logs`, writable only by `IIS AppPool\wg-intranet`.
+- Configuration and the moderation password are **app pool environment variables** (IIS config), not in Git or in the release.
+- Releases are built and installed by the **app repo's** `deploy/windows` scripts (build → ZIP → unpack → switch → health check `/api/health` → rollback on failure, keep the last 5). `scripts/host/Publish-WgIntranet.ps1` runs them by hand; a GitHub Actions runner on FS01 will run them later.
+- The placeholder site `Intranet` (static page from entry 12) is removed; `intranet.lab.internal` now points at the app.
+
+**Trade-off:**
+
+- Two deployment targets for the app (Docker/Kubernetes on Linux, IIS on Windows). The app code is the same; only the deployment config differs.
+- Behind IIS every request reaches Node from `127.0.0.1`, so the app's per-IP limits count for all users together. For now the limits are raised (100 posts, 300 uploads per hour); the fix is in the app (trust the forwarded client IP from the local proxy).
+- Plain HTTP, like the app's own docs say; HTTPS with a lab CA certificate is a later step.
+- The moderation password is stored in IIS's `applicationHost.config`, readable by local administrators only.
