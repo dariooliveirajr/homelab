@@ -173,3 +173,30 @@ Disk sizes are estimates until measured.
 - Behind IIS every request reaches Node from `127.0.0.1`, so the app's per-IP limits count for all users together. For now the limits are raised (100 posts, 300 uploads per hour); the fix is in the app (trust the forwarded client IP from the local proxy).
 - Plain HTTP, like the app's own docs say; HTTPS with a lab CA certificate is a later step.
 - The moderation password is stored in IIS's `applicationHost.config`, readable by local administrators only.
+
+## ADR-010: A read-only copy of the WG intranet for friends, on Cloudflare
+
+**Scenario:** Friends outside the flat should be able to read the WG intranet (blog, suggestions, photos). Writing, voting and commenting stay inside the home Wi-Fi. The intranet holds personal content, so it must not become public: only people we invite may see it.
+
+**Requirements:** no port opened from the internet to the lab; works while the laptop and the lab are off; nothing secret in this public repo (no tokens, no list of friends); friends need no new account; little upkeep.
+
+**Options:**
+
+- **Expose FS01 (port forward or Cloudflare Tunnel):** always current, but the lab would face the internet and must be running; the app has no real accounts, so read-only would have to be enforced in front of it.
+- **Heroku or another app host:** costs money, the file system is temporary (SQLite and uploads would be lost), and it runs the whole dynamic app just to show content.
+- **GitHub Pages:** free and static, but always public, even from a private repo.
+- **Static snapshot on Cloudflare Pages behind Cloudflare Access:** the app exports its content to files; Pages serves them; Access asks for an e-mail address and sends a one-time code, and only listed addresses get in. Free for up to 50 users.
+
+**Decision:** Static snapshot on Cloudflare Pages behind Cloudflare Access (the app side is the app repo's ADR 0012).
+
+- The app repo provides `deploy/windows/Export-WgSnapshot.ps1` (runs on FS01: reads the database read-only, writes JSON and the photos in use, location data removed) and `deploy/windows/Publish-WgSnapshot.ps1` (builds the read-only site and uploads it with `wrangler`).
+- `scripts/host/Publish-WgSnapshot.ps1` runs both from the host, like `Publish-WgIntranet.ps1` does for releases.
+- Secrets (FS01 admin credential, Cloudflare API token limited to "Pages: Edit") are stored on the host with `Export-Clixml`, encrypted with DPAPI for one Windows user. The list of friends lives only in Cloudflare Access.
+- A daily scheduled task on the host runs it "only when the user is logged on" (DPAPI needs the logon session) with "start when available", so missed runs catch up. If FS01 is off, the run is skipped.
+
+**Trade-off:**
+
+- The copy is only as fresh as the last run, and runs only happen while the laptop and FS01 are up.
+- A third-party service (Cloudflare) hosts the content; whoever is on the list can save and share it. The flat agrees before it goes live.
+- Friends log in again at most about once a month (longest Access session).
+- Behind IIS all requests come from 127.0.0.1, so the app's new vote limit is raised on FS01 like the other limits (`WG_STIMMEN_PRO_STUNDE` = 3000).
