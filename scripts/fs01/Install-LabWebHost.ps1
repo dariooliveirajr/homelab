@@ -19,7 +19,7 @@
     4. Folders: <AppRoot>\releases (code, one folder per release, read-only for IIS) and
        <DataRoot>\data + \logs (SQLite DB, uploads, secret, logs; writable by the app pool only)
     5. App pool <SiteName>: no .NET, never idles out, starts with IIS; configuration as app pool
-       environment variables (DATA_DIR, WG_LOG_DIR, limits, WG_ADMIN_PASSWORD), so nothing secret is
+       environment variables (DATA_DIR, WG_LOG_DIR, limits for posts, uploads and votes, WG_ADMIN_PASSWORD), so nothing secret is
        in Git or in the release folders
     6. Site <SiteName> on port 80, pointing at a placeholder until the first release is deployed.
        Removes the earlier static test site "Intranet" (its files in D:\Sites stay).
@@ -41,6 +41,7 @@ param(
     # Behind IIS every request reaches Node from 127.0.0.1, so the per-IP limits count for everyone together
     [int]$PostsPerHour = 100,
     [int]$UploadsPerHour = 300,
+    [int]$VotesPerHour = 3000,
     [string]$OldSiteName = 'Intranet'
 )
 
@@ -143,6 +144,7 @@ $settings = [ordered]@{
     WG_LOG_DIR            = Join-Path $DataRoot 'logs'
     WG_POSTS_PRO_STUNDE   = "$PostsPerHour"
     WG_UPLOADS_PRO_STUNDE = "$UploadsPerHour"
+    WG_STIMMEN_PRO_STUNDE = "$VotesPerHour"
 }
 if ($AdminPassword) {
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($AdminPassword)

@@ -55,6 +55,8 @@ Tick tasks off as they're done; every finished milestone adds or updates a runbo
 - [ ] App: trust the client IP forwarded by IIS (`X-Forwarded-For` from 127.0.0.1), then lower the per-IP limits again
 - [ ] Backup of `D:\AppData\wg-intranet` (with M5)
 - [ ] Nice-to-have: HTTPS with a certificate from a lab CA
+- [ ] Rerun `Install-LabWebHost.ps1` (new app pool variable `WG_STIMMEN_PRO_STUNDE`) and deploy a release with the suggestions page and `server\export.js`
+- [ ] Read-only copy for friends on Cloudflare Pages behind Cloudflare Access (ADR-010): Cloudflare set up (Pages project, Access with one-time PIN, API token), `scripts/host/Publish-WgSnapshot.ps1 -Setup -RegisterTask`, first run, checked from outside with an allowed and a refused address. Scripts written, not yet run.
 
 Later in M3 (postponed): FSRM quotas and file screens, shadow copies, drive mapping.
 
