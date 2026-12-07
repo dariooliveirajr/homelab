@@ -48,7 +48,8 @@ Write-Output "Release: $ZipPath"
 $session = New-PSSession -VMName $VMName -Credential $Credential
 try {
     Invoke-Command -Session $session { New-Item -Path $using:Incoming -ItemType Directory -Force | Out-Null }
-    $remoteZip = Join-Path $Incoming (Split-Path $ZipPath -Leaf)
+    # Not Join-Path: in PowerShell 5.1 it checks that drive D: exists here on the host, but the path is on FS01
+    $remoteZip = [IO.Path]::Combine($Incoming, (Split-Path $ZipPath -Leaf))
     Copy-Item -Path $ZipPath -Destination $remoteZip -ToSession $session -Force
     Write-Output "Copied to ${VMName}:$remoteZip"
 

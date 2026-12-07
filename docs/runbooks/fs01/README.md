@@ -100,4 +100,5 @@ Not set up yet (M5). Must include `D:\AppData\wg-intranet` (SQLite database, upl
 | Time source `VM IC Time Synchronization Provider` | Hyper-V gives the VM the host's clock | `Set-LabTimeSource.ps1` |
 | Port 445 times out from the network | `New-SmbShare` doesn't open the firewall; built-in rules only cover Private/Public | `Set-LabFileShares.ps1` step 5 (rules for Domain and Private) |
 | App: 500.19, IIS log `500 19 33` | `<handlers>` locked at server level (0x80070021) | Feature delegation for the site, in `Install-LabWebHost.ps1` |
+| Deploy: `Join-Path : ... Laufwerk "D" ... nicht vorhanden` (drive D not found) | `Join-Path` in Windows PowerShell 5.1 checks the drive on the host, but the path is on FS01 | fixed in `Publish-WgIntranet.ps1` (`[IO.Path]::Combine`); pull the repo |
 | App: health check fails, deploy rolls back | see `D:\AppData\wg-intranet\logs\node*.log` and the IIS log substatus | fix, deploy again |
