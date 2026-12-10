@@ -27,15 +27,15 @@ It is a portfolio project: I build it to practise the daily work of a Windows sy
 
 ```mermaid
 flowchart TB
-    internet((Internet)) --- router[FRITZ!Box: internet NAT<br/>route 10.10.10.0/24 via laptop]
-    router -. Wi-Fi 192.168.178.0/24 .- host
-    router -. Wi-Fi .- home[Home devices<br/>phone, Mac]
-    subgraph host[Laptop: Windows 10 Pro + Hyper-V, 192.168.178.33]
-        nat[Router: IPv4 forwarding<br/>vEthernet LAB 10.10.10.1]
-        subgraph lab[Internal switch LAB: 10.10.10.0/24]
-            dc01[DC01<br/>AD DS, DNS, DHCP]
-            fs01[FS01<br/>File server, IIS]
-            cl01[CL01<br/>Domain client, on demand]
+    internet(("Internet")) --- router["FRITZ!Box: internet NAT<br/>route 10.10.10.0/24 via laptop"]
+    router -.-|"Wi-Fi 192.168.178.0/24"| host
+    router -.-|"Wi-Fi"| home["Home devices<br/>phone, Mac"]
+    subgraph host["Laptop: Windows 10 Pro + Hyper-V, 192.168.178.33"]
+        nat["Router: IPv4 forwarding<br/>vEthernet LAB 10.10.10.1"]
+        subgraph lab["Internal switch LAB: 10.10.10.0/24"]
+            dc01["DC01<br/>AD DS, DNS, DHCP"]
+            fs01["FS01<br/>File server, IIS"]
+            cl01["CL01<br/>Domain client, on demand"]
         end
         nat --- lab
     end
