@@ -200,3 +200,5 @@ Disk sizes are estimates until measured.
 - A third-party service (Cloudflare) hosts the content; whoever is on the list can save and share it. The flat agrees before it goes live.
 - Friends log in again at most about once a month (longest Access session).
 - Behind IIS all requests come from 127.0.0.1, so the app's new vote limit is raised on FS01 like the other limits (`WG_STIMMEN_PRO_STUNDE` = 3000).
+
+**Update (December 2026):** Access was replaced by one shared password. The build adds a small Pages worker (`_worker.js`, from the app repo's `deploy/cloudflare/lesesperre.js`) that shows only a password page until the right password is given; then a 30-day cookie lets the friend in. The repo holds only the password's SHA-256; a Pages secret `WG_LESE_PASSWORT` can replace it. No list of friends any more: whoever knows the password gets in, and changing it locks everyone out. The Access application should be deleted in Zero Trust, otherwise friends see both the e-mail code and the password page. `scripts/host/Publish-WgSnapshot.ps1` needs no change: the worker ships with the upload.
