@@ -33,6 +33,21 @@ Run in PowerShell **as administrator** (Start menu → right-click Windows Power
 
 What was set and why.
 
+## Disk space
+
+The VM disks are dynamic and differencing VHDX files. They grow with every write inside the VM, mostly Windows updates, and never shrink by themselves. The web app is not the cause: its data lives on `FS01-Data.vhdx`.
+
+When the host runs low on space, or after a month with big updates, run in PowerShell as administrator:
+
+```powershell
+cd $env:USERPROFILE\Documents\homelab
+powershell -ExecutionPolicy Bypass -File .\scripts\host\Optimize-LabDisks.ps1
+```
+
+It cleans up Windows inside DC01 and FS01 (old update files, update cache, temp, then ReTrim), shuts them down (FS01 first), compacts each VHDX with `Optimize-VHD`, starts them again (DC01 first) and prints the sizes before and after. It needs about 3 GB free on the host first, because the clean-up writes to the VHDX before anything gets smaller. With the VMs already off: `-SkipGuestCleanup`. Afterwards the installed updates can no longer be uninstalled (`/ResetBase`).
+
+Check: `Get-ChildItem C:\Hyper-V\VMs\*\*.vhdx | Select-Object Name, Length`.
+
 ## Backup and restore
 
 What is backed up, where to, and the last tested restore (date and result).
@@ -42,4 +57,5 @@ What is backed up, where to, and the last tested restore (date and result).
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Boot summary: "SCSI DVD: The boot loader failed", then network and disk fail too | Nobody pressed a key at "Press any key to boot from CD or DVD"; the prompt lasts only a few seconds | **Restart now** in the console and press a key at once. Open `vmconnect` before starting the VM. Check the ISO only if that fails (mount it, look for `efi\boot\bootx64.efi`) |
+| Host disk full, VMs paused ("Paused-Critical") | VHDX files grew with Windows updates | Free a few GB (move ISOs or other large files), resume the VMs, then run `Optimize-LabDisks.ps1` (see [Disk space](#disk-space)) |
 | `Get-VMSwitch`: "You do not have the required permission" | Not running as administrator | Run PowerShell as administrator, or join the local Hyper-V Administrators group |
